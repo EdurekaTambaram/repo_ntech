@@ -1,0 +1,679 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate Verification System</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+
+    <!-- Login -->
+    <main id="loginPage" class="login-wrapper">
+        <section class="login-card">
+            <div class="brand-icon">CV</div>
+            <h1>Certificate Verification</h1>
+            <p class="muted">Sign in to continue</p>
+
+            <form id="loginForm">
+
+                <label for="email">Email address</label>
+                <input
+                    type="email"
+                    id="email"
+                    required
+                    placeholder="Enter your email"
+                >
+
+                <label for="password">Password</label>
+
+                <div class="password-wrapper">
+                    <input
+                        type="password"
+                        id="password"
+                        required
+                        placeholder="Enter your password"
+                    >
+
+                <button
+    type="button"
+    id="togglePassword"
+    class="password-toggle"
+    aria-label="Show password">
+
+    <svg id="eyeIcon"
+         xmlns="http://www.w3.org/2000/svg"
+         width="22"
+         height="22"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="2"
+         stroke-linecap="round"
+         stroke-linejoin="round">
+
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+
+    </svg>
+</button>
+                </div>
+
+                <button type="submit" class="primary-btn full-width">
+                    Sign In
+                </button>
+
+                <p id="loginMessage" class="message"></p>
+
+            </form>
+        </section>
+    </main>
+
+    <!-- Application -->
+    <div id="appPage" class="app-layout hidden">
+
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+                <div class="brand-icon small">CV</div>
+                <div>
+                    <strong>CertiVerify</strong>
+                    <small>Digital Certificate System</small>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav id="navigation">
+
+                <button
+                    class="nav-link active"
+                    data-section="dashboard">
+                    Dashboard
+                </button>
+
+                <!-- ADMIN only -->
+                <button
+                    class="nav-link admin-only"
+                    data-section="students">
+                    Students
+                </button>
+
+                <!-- ADMIN and ISSUER -->
+                <button
+                    class="nav-link admin-only issuer-only"
+                    data-section="certificates">
+                    Certificates
+                </button>
+
+                <!-- ADMIN only -->
+                <button
+                    class="nav-link admin-only"
+                    data-section="verificationHistory">
+                    Verification History
+                </button>
+
+                <!-- STUDENT only -->
+                <button
+                    class="nav-link student-only"
+                    data-section="myCertificates">
+                    My Certificates
+                </button>
+
+                <!-- Available to everyone -->
+                <button
+                    class="nav-link"
+                    data-section="verification">
+                    Verify Certificate
+                </button>
+
+            </nav>
+
+            <button id="logoutButton" class="logout-btn">
+                Logout
+            </button>
+
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <h2 id="pageTitle">Dashboard</h2>
+                    <p class="muted">
+                        Digital Certificate Verification System
+                    </p>
+                </div>
+
+                <div class="user-info">
+                    <span id="userName">User</span>
+                    <span id="userRole" class="role-badge">ROLE</span>
+                </div>
+            </header>
+
+            <div id="appMessage" class="message"></div>
+
+            <!-- Dashboard -->
+            <section id="dashboardSection" class="content-section">
+
+                <div class="welcome-panel">
+                    <h2>
+                        Welcome, <span id="welcomeName">User</span>
+                    </h2>
+                    <p>
+                        Manage and verify digital academic certificates.
+                    </p>
+                </div>
+
+                <div class="stats-grid">
+
+                    <article class="stat-card" id="studentCountCard">
+                        <span>Total Students</span>
+                        <strong id="studentCount">—</strong>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Total Certificates</span>
+                        <strong id="certificateCount">—</strong>
+                    </article>
+
+                    <article class="stat-card">
+                        <span>Account Role</span>
+                        <strong id="dashboardRole">—</strong>
+                    </article>
+
+                </div>
+
+                <div class="panel">
+                    <h3>System Overview</h3>
+                    <p class="muted">
+                        Use the navigation menu to access the features
+                        available to your account.
+                    </p>
+                </div>
+
+            </section>
+
+            <!-- Students: ADMIN only -->
+            <section
+                id="studentsSection"
+                class="content-section hidden">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Student Management</h3>
+                        <p class="muted">
+                            Register and manage student profiles.
+                        </p>
+                    </div>
+
+                    <button
+                        id="showStudentForm"
+                        class="primary-btn">
+                        Add Student
+                    </button>
+                </div>
+
+                <!-- Create Student Account -->
+                <form
+                    id="studentForm"
+                    class="panel form-grid hidden">
+
+                    <h3 class="form-title">
+                        Create Student Account
+                    </h3>
+
+                    <div>
+                        <label>Full Name</label>
+                        <input
+                            type="text"
+                            name="full_name"
+                            maxlength="150"
+                            placeholder="Enter full name"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Email Address</label>
+                        <input
+                            type="email"
+                            name="email"
+                            maxlength="255"
+                            placeholder="Enter email address"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Password</label>
+                        <input
+                            type="password"
+                            name="password"
+                            minlength="8"
+                            placeholder="Create student password"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Register Number</label>
+                        <input
+                            type="text"
+                            name="register_number"
+                            maxlength="50"
+                            placeholder="Enter register number"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Department</label>
+                        <input
+                            type="text"
+                            name="department"
+                            maxlength="100"
+                            placeholder="Enter department"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Course</label>
+                        <input
+                            type="text"
+                            name="course"
+                            maxlength="150"
+                            placeholder="Enter course"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Batch Year</label>
+                        <input
+                            type="number"
+                            name="batch_year"
+                            min="1901"
+                            max="2155"
+                            placeholder="2027"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Date of Birth</label>
+                        <input
+                            type="date"
+                            name="date_of_birth"
+                        >
+                    </div>
+
+                    <div class="form-actions">
+                        <button
+                            type="submit"
+                            class="primary-btn">
+                            Create Student
+                        </button>
+
+                        <button
+                            type="button"
+                            id="cancelStudentForm"
+                            class="secondary-btn">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+
+                <!-- Student List -->
+                <div class="panel table-panel">
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Register Number</th>
+                                    <th>Department</th>
+                                    <th>Course</th>
+                                    <th>Batch</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="studentsTable">
+                                <tr>
+                                    <td colspan="5">
+                                        Loading students...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Certificates: ADMIN and ISSUER -->
+            <section
+                id="certificatesSection"
+                class="content-section hidden">
+
+                <div class="section-heading">
+                    <div>
+                        <h3>Certificate Management</h3>
+                        <p class="muted">
+                            Issue and manage digital certificates.
+                        </p>
+                    </div>
+
+                    <button
+                        id="showCertificateForm"
+                        class="primary-btn">
+                        Issue Certificate
+                    </button>
+                </div>
+
+                <!-- Issue Certificate Form -->
+                <form
+                    id="certificateForm"
+                    class="panel form-grid hidden">
+
+                    <h3 class="form-title">
+                        Issue New Certificate
+                    </h3>
+
+                    <!-- Student Selection -->
+                    <div class="certificate-selection-grid">
+
+                        <div class="certificate-field">
+                            <label for="certificateDepartmentSelect">
+                                Department
+                            </label>
+
+                            <select
+                                id="certificateDepartmentSelect"
+                                required>
+                                <option value="">
+                                    Select Department
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="certificate-field">
+                            <label for="certificateBatchSelect">
+                                Batch Year
+                            </label>
+
+                            <select
+                                id="certificateBatchSelect"
+                                required
+                                disabled>
+                                <option value="">
+                                    Select Batch Year
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="certificate-field">
+                            <label for="certificateStudentSelect">
+                                Student
+                            </label>
+
+                            <select
+                                name="student_id"
+                                id="certificateStudentSelect"
+                                required
+                                disabled>
+                                <option value="">
+                                    Select Student
+                                </option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                    <!-- Certificate Details -->
+                    <div>
+                        <label>Certificate Name</label>
+                        <input
+                            type="text"
+                            name="certificate_name"
+                            maxlength="150"
+                            placeholder="Enter certificate name"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Issuing Organization</label>
+                        <input
+                            type="text"
+                            name="issuing_organization"
+                            maxlength="200"
+                            placeholder="Enter organization name"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Issue Date</label>
+                        <input
+                            type="date"
+                            name="issue_date"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label>Certificate PDF</label>
+                        <input
+                            type="file"
+                            name="certificate_file"
+                            accept=".pdf,application/pdf"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-actions">
+                        <button
+                            type="submit"
+                            class="primary-btn">
+                            Issue Certificate
+                        </button>
+
+                        <button
+                            type="button"
+                            id="cancelCertificateForm"
+                            class="secondary-btn">
+                            Cancel
+                        </button>
+                    </div>
+
+                </form>
+
+                <!-- Certificate List -->
+                <div class="panel table-panel">
+
+                    <div class="section-heading">
+                        <h3>Certificate List</h3>
+
+                        <div>
+                            <label for="certificateStatusFilter">
+                                Filter by Status
+                            </label>
+
+                            <select id="certificateStatusFilter">
+                                <option value="ALL">
+                                    All Certificates
+                                </option>
+                                <option value="ACTIVE">
+                                    Active
+                                </option>
+                                <option value="REVOKED">
+                                    Revoked
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Certificate Number</th>
+                                    <th>Student</th>
+                                    <th>Certificate</th>
+                                    <th>Issue Date</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="certificatesTable">
+                                <tr>
+                                    <td colspan="7">
+                                        Loading certificates...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- Student's Certificates -->
+            <section
+                id="myCertificatesSection"
+                class="content-section hidden">
+
+                <h3>My Certificates</h3>
+
+                <div class="panel table-panel">
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Certificate Number</th>
+                                    <th>Certificate</th>
+                                    <th>Issue Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="myCertificatesTable">
+                                <tr>
+                                    <td colspan="4">
+                                        Loading certificates...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Verification History: ADMIN only -->
+            <section
+                id="verificationHistorySection"
+                class="content-section hidden">
+
+                <div class="panel">
+                    <h3>Verification History</h3>
+
+                    <p class="muted">
+                        View previous certificate verification attempts.
+                    </p>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Certificate Number</th>
+                                    <th>Result</th>
+                                    <th>Message</th>
+                                    <th>Verified At</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="verificationHistoryTable">
+                                <tr>
+                                    <td colspan="5">
+                                        No records loaded.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Verification -->
+            <section
+                id="verificationSection"
+                class="content-section hidden">
+
+                <div class="panel verification-panel">
+
+                    <h3>Verify Certificate</h3>
+
+                    <p class="muted">
+                        Enter the certificate number and upload the original
+                        certificate PDF to verify its authenticity.
+                    </p>
+
+                    <form
+                        id="verificationForm"
+                        enctype="multipart/form-data">
+
+                        <label for="verifyNumber">
+                            Certificate Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="verifyNumber"
+                            name="certificate_number"
+                            maxlength="100"
+                            placeholder="Enter certificate number"
+                            required
+                        >
+
+                        <label for="verifyFile">
+                            Upload Certificate PDF
+                        </label>
+
+                        <input
+                            type="file"
+                            id="verifyFile"
+                            name="certificate_file"
+                            accept=".pdf,application/pdf"
+                            required
+                        >
+
+                        <button
+                            type="submit"
+                            class="primary-btn">
+                            Verify Certificate
+                        </button>
+
+                    </form>
+
+                    <div id="verificationResult"></div>
+
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+
+    <script src="{% static 'js/app.js' %}"></script>
+
+</body>
+</html>
