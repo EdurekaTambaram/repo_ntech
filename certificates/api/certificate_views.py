@@ -1,17 +1,14 @@
-from certificates.services.verification_service import (
-    verify_certificate
-)
+
 import hashlib
 import uuid
 from datetime import date
 
 from django.core.files.storage import default_storage
-from django.http import JsonResponse
-from django.views.decorators.http import (
-    require_GET,
-    require_POST
-)
+from django.http import JsonResponse, FileResponse
+from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_protect
+
+from certificates.services.verification_service import verify_certificate
 
 from certificates.services.certificate_service import (
     create_certificate,
@@ -179,7 +176,6 @@ def issue_certificate_api(request):
             uploaded_file
         )
 
-        # Get the logged-in ADMIN or ISSUER user ID
         created_by = request.current_user["id"]
 
         result = create_certificate(
@@ -195,10 +191,7 @@ def issue_certificate_api(request):
         if not result["success"]:
             default_storage.delete(file_path)
 
-            return JsonResponse(
-                result,
-                status=409
-            )
+            return JsonResponse(result, status=409)
 
         return JsonResponse(result, status=201)
 
@@ -331,3 +324,60 @@ def verify_certificate_api(request):
         "success": True,
         "verification": result
     }, status=200)
+
+
+@require_GET
+@require_roles("STUDENT")
+def download_my_certificate_api(request, certificate_id):
+
+    user_id = request.current_user["id"]
+
+    student = get_student_by_user_id(user_id)
+
+    if not student:
+        return JsonResponse({
+            "success": False,
+            "message": "Student profile not found."
+        }, status=404)
+
+    certificate = get_certificate_by_id(certificate_id)
+
+    if not certificate:
+        return JsonResponse({
+            "success": False,
+            "message": "Certificate not found."
+        }, status=404)
+
+    if int(certificate["student_id"]) != int(student["id"]):
+        return JsonResponse({
+            "success": False,
+            "message": "You are not authorized to download this certificate."
+        }, status=403)
+
+    if certificate["status"] == "REVOKED":
+        return JsonResponse({
+            "success": False,
+            "message": "This certificate has been revoked."
+        }, status=409)
+
+    try:
+        certificate_file = default_storage.open(
+            certificate["file_path"],
+            "rb"
+        )
+    except (FileNotFoundError, OSError, ValueError):
+        return JsonResponse({
+            "success": False,
+            "message": "Certificate file could not be found."
+        }, status=404)
+
+    response = FileResponse(
+        certificate_file,
+        as_attachment=True,
+        filename=f"{certificate['certificate_number']}.pdf",
+        content_type="application/pdf"
+    )
+
+    response["X-Content-Type-Options"] = "nosniff"
+
+    return response

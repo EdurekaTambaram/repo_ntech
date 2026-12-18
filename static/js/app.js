@@ -102,6 +102,8 @@ function showLoginMessage(message, type = "error") {
     element.className = `message ${type}`;
 }
 
+/* Show application */
+
 function showApplication(user) {
     currentUser = user;
 
@@ -133,7 +135,6 @@ function showApplication(user) {
         element.classList.toggle("hidden", role !== "STUDENT");
     });
 
-    // Hide Total Students card for STUDENT accounts
     const studentCountCard = document.getElementById("studentCountCard");
 
     if (studentCountCard) {
@@ -143,6 +144,8 @@ function showApplication(user) {
     openSection("dashboard");
     loadDashboard();
 }
+
+/* Navigation */
 
 function openSection(sectionName) {
     document.querySelectorAll(".content-section").forEach(section => {
@@ -174,10 +177,8 @@ function openSection(sectionName) {
     document.getElementById("pageTitle").textContent =
         titles[sectionName] || "Dashboard";
 
-    if (sectionName === "verificationHistory") {
-        loadVerificationHistory();
-    }
-
+    if (sectionName === "dashboard") loadDashboard();
+    if (sectionName === "verificationHistory") loadVerificationHistory();
     if (sectionName === "students") loadStudents();
     if (sectionName === "certificates") loadCertificates();
     if (sectionName === "myCertificates") loadMyCertificates();
@@ -220,7 +221,7 @@ document.getElementById("loginForm").addEventListener("submit", async event => {
     }
 });
 
-/* Restore an existing session */
+/* Restore existing session */
 
 async function restoreSession() {
     try {
@@ -241,46 +242,118 @@ async function restoreSession() {
 /* Dashboard */
 
 async function loadDashboard() {
+    if (!currentUser) return;
+
     const role = String(currentUser.role || "").toUpperCase();
 
-    if (role === "ADMIN" || role === "ISSUER") {
-        try {
-            const [students, certificates] = await Promise.all([
-                apiRequest(`${API}/students/list/`),
-                apiRequest(`${API}/certificates/list/`)
-            ]);
+    const studentCountElement = document.getElementById("studentCount");
+    const certificateCountElement = document.getElementById("certificateCount");
+    const dashboardRoleElement = document.getElementById("dashboardRole");
 
-            document.getElementById("studentCount").textContent =
-                getRows(students).length;
+    dashboardRoleElement.textContent = role || "—";
+    studentCountElement.textContent = "—";
+    certificateCountElement.textContent = "—";
 
-            document.getElementById("certificateCount").textContent =
-                getRows(certificates).length;
+    try {
+        if (role === "STUDENT") {
+            const response = await apiRequest(`${API}/certificates/me/`);
 
-        } catch {
-            document.getElementById("studentCount").textContent = "—";
-            document.getElementById("certificateCount").textContent = "—";
+            certificateCountElement.textContent =
+                getRows(response).length;
+
+            return;
         }
 
-    } else if (role === "STUDENT") {
-        document.getElementById("studentCount").textContent = "—";
+        if (role === "ADMIN" || role === "ISSUER") {
+            const [studentResponse, certificateResponse] =
+                await Promise.all([
+                    apiRequest(`${API}/students/list/`),
+                    apiRequest(`${API}/certificates/list/`)
+                ]);
 
-        try {
-            const certificates = await apiRequest(
-                `${API}/certificates/me/`
-            );
+            studentCountElement.textContent =
+                getRows(studentResponse).length;
 
-            document.getElementById("certificateCount").textContent =
-                getRows(certificates).length;
-
-        } catch {
-            document.getElementById("certificateCount").textContent = "—";
+            certificateCountElement.textContent =
+                getRows(certificateResponse).length;
         }
+
+    } catch (error) {
+        console.error("Dashboard loading failed:", error.message);
+
+        studentCountElement.textContent =
+            role === "STUDENT" ? "—" : "Unavailable";
+
+        certificateCountElement.textContent = "Unavailable";
     }
 }
+
+/* My Certificates */
+
+async function loadMyCertificates() {
+    const table = document.getElementById("myCertificatesTable");
+
+    table.innerHTML = `<tr><td colspan="5">Loading...</td></tr>`;
+
+    try {
+        const response = await apiRequest(`${API}/certificates/me/`);
+        const certificates = getRows(response);
+
+        if (!certificates.length) {
+            table.innerHTML =
+                `<tr><td colspan="5">No certificates found.</td></tr>`;
+            return;
+        }
+
+        table.innerHTML = certificates.map(certificate => {
+            const status = String(certificate.status || "").toUpperCase();
+
+            const action = status === "ACTIVE"
+                ? `<button class="action-btn"
+                    data-download="${Number(certificate.id)}">
+                    Download
+                   </button>`
+                : "—";
+
+            return `
+                <tr>
+                    <td>${escapeHTML(certificate.certificate_number)}</td>
+                    <td>${escapeHTML(certificate.certificate_name)}</td>
+                    <td>${escapeHTML(certificate.issue_date)}</td>
+                    <td class="${status === "ACTIVE" ? "status-active" : "status-revoked"}">
+                        ${escapeHTML(status)}
+                    </td>
+                    <td>${action}</td>
+                </tr>
+            `;
+        }).join("");
+
+    } catch (error) {
+        table.innerHTML =
+            `<tr><td colspan="5">${escapeHTML(error.message)}</td></tr>`;
+    }
+}
+
+/* Download student's own certificate */
+
+document.getElementById("myCertificatesTable")
+    .addEventListener("click", event => {
+
+        const button = event.target.closest("[data-download]");
+
+        if (!button) return;
+
+        const certificateId = button.dataset.download;
+
+        window.location.href =
+            `${API}/certificates/${certificateId}/download/`;
+    });
+
 /* Students */
 
 async function loadStudents() {
     const table = document.getElementById("studentsTable");
+
     table.innerHTML = `<tr><td colspan="5">Loading...</td></tr>`;
 
     try {
@@ -344,7 +417,6 @@ async function loadStudentsForCertificate() {
             return;
         }
 
-        // Create unique department names
         const departmentMap = new Map();
 
         certificateStudents.forEach(student => {
@@ -377,6 +449,8 @@ async function loadStudentsForCertificate() {
         showMessage(error.message, "error");
     }
 }
+
+/* Department selection */
 
 document.getElementById("certificateDepartmentSelect")
     .addEventListener("change", event => {
@@ -424,6 +498,8 @@ document.getElementById("certificateDepartmentSelect")
         batchSelect.disabled = false;
     });
 
+/* Batch selection */
+
 document.getElementById("certificateBatchSelect")
     .addEventListener("change", event => {
 
@@ -467,6 +543,8 @@ document.getElementById("certificateBatchSelect")
         studentSelect.disabled = false;
     });
 
+/* Show and hide student form */
+
 document.getElementById("showStudentForm").addEventListener("click", () => {
     document.getElementById("studentForm").classList.remove("hidden");
 });
@@ -475,7 +553,7 @@ document.getElementById("cancelStudentForm").addEventListener("click", () => {
     document.getElementById("studentForm").classList.add("hidden");
 });
 
-/* Create student account and student profile */
+/* Create student account and profile */
 
 document.getElementById("studentForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -519,6 +597,7 @@ document.getElementById("studentForm").addEventListener("submit", async event =>
 
 async function loadCertificates() {
     const table = document.getElementById("certificatesTable");
+
     table.innerHTML = `<tr><td colspan="7">Loading...</td></tr>`;
 
     try {
@@ -527,8 +606,7 @@ async function loadCertificates() {
         allCertificates = getRows(response);
 
         renderCertificates();
-document.getElementById("certificateStatusFilter")
-    .addEventListener("change", renderCertificates);
+
     } catch (error) {
         table.innerHTML =
             `<tr><td colspan="7">${escapeHTML(error.message)}</td></tr>`;
@@ -538,7 +616,8 @@ document.getElementById("certificateStatusFilter")
 function renderCertificates() {
     const table = document.getElementById("certificatesTable");
 
-    const filter = document.getElementById("certificateStatusFilter")?.value || "ALL";
+    const filter =
+        document.getElementById("certificateStatusFilter")?.value || "ALL";
 
     const filteredCertificates = allCertificates.filter(certificate => {
         const status = String(certificate.status || "").toUpperCase();
@@ -580,101 +659,124 @@ function renderCertificates() {
     }).join("");
 }
 
+/* Certificate status filter */
+
+document.getElementById("certificateStatusFilter")
+    .addEventListener("change", renderCertificates);
+
 /* Revoke certificate */
 
-document.getElementById("certificatesTable").addEventListener("click", async event => {
-    const button = event.target.closest("[data-revoke]");
-    if (!button) return;
+document.getElementById("certificatesTable")
+    .addEventListener("click", async event => {
 
-    const certificateId = button.dataset.revoke;
+        const button = event.target.closest("[data-revoke]");
 
-    if (!confirm("Are you sure you want to revoke this certificate?")) {
-        return;
-    }
+        if (!button) return;
 
-    try {
-        await apiRequest(`${API}/certificates/${certificateId}/revoke/`, {
-            method: "POST",
-            body: JSON.stringify({})
-        });
+        const certificateId = button.dataset.revoke;
 
-        showMessage("Certificate revoked successfully.");
-        loadCertificates();
-        loadDashboard();
+        if (!confirm("Are you sure you want to revoke this certificate?")) {
+            return;
+        }
 
-    } catch (error) {
-        showMessage(error.message, "error");
-    }
-});
+        try {
+            await apiRequest(
+                `${API}/certificates/${certificateId}/revoke/`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({})
+                }
+            );
+
+            showMessage("Certificate revoked successfully.");
+
+            loadCertificates();
+            loadDashboard();
+
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
 
 /* Show certificate form and load student dropdown */
 
-document.getElementById("showCertificateForm").addEventListener("click", async () => {
-    document.getElementById("certificateForm").classList.remove("hidden");
+document.getElementById("showCertificateForm")
+    .addEventListener("click", async () => {
 
-    await loadStudentsForCertificate();
-});
+        document.getElementById("certificateForm")
+            .classList.remove("hidden");
 
-document.getElementById("cancelCertificateForm").addEventListener("click", () => {
-    document.getElementById("certificateForm").classList.add("hidden");
-});
+        await loadStudentsForCertificate();
+    });
 
-/* Issue certificate with automatically generated certificate number */
+document.getElementById("cancelCertificateForm")
+    .addEventListener("click", () => {
+        document.getElementById("certificateForm")
+            .classList.add("hidden");
+    });
 
-document.getElementById("certificateForm").addEventListener("submit", async event => {
-    event.preventDefault();
+/* Issue certificate */
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+document.getElementById("certificateForm")
+    .addEventListener("submit", async event => {
 
-    const selectedStudent = document.getElementById("certificateStudentSelect");
+        event.preventDefault();
 
-    if (!selectedStudent.value) {
-        showMessage("Please select a student.", "error");
-        return;
-    }
+        const form = event.currentTarget;
+        const formData = new FormData(form);
 
-    const certificateFile = formData.get("certificate_file");
+        const selectedStudent =
+            document.getElementById("certificateStudentSelect");
 
-    if (!certificateFile || !certificateFile.size) {
-        showMessage("Please select a certificate PDF file.", "error");
-        return;
-    }
+        if (!selectedStudent.value) {
+            showMessage("Please select a student.", "error");
+            return;
+        }
 
-    const payload = new FormData();
+        const certificateFile = formData.get("certificate_file");
 
-    payload.append("student_id", selectedStudent.value);
-    payload.append(
-        "certificate_name",
-        formData.get("certificate_name").trim()
-    );
-    payload.append(
-        "issuing_organization",
-        formData.get("issuing_organization").trim()
-    );
-    payload.append("issue_date", formData.get("issue_date"));
-    payload.append("certificate_file", certificateFile);
+        if (!certificateFile || !certificateFile.size) {
+            showMessage("Please select a certificate PDF file.", "error");
+            return;
+        }
 
-    try {
-        const response = await apiRequest(`${API}/certificates/issue/`, {
-            method: "POST",
-            body: payload
-        });
+        const payload = new FormData();
 
-        form.reset();
-        form.classList.add("hidden");
-
-        showMessage(
-            `Certificate issued successfully. Certificate Number: ${response.certificate_number}`
+        payload.append("student_id", selectedStudent.value);
+        payload.append(
+            "certificate_name",
+            formData.get("certificate_name").trim()
         );
+        payload.append(
+            "issuing_organization",
+            formData.get("issuing_organization").trim()
+        );
+        payload.append("issue_date", formData.get("issue_date"));
+        payload.append("certificate_file", certificateFile);
 
-        loadCertificates();
-        loadDashboard();
+        try {
+            const response = await apiRequest(
+                `${API}/certificates/issue/`,
+                {
+                    method: "POST",
+                    body: payload
+                }
+            );
 
-    } catch (error) {
-        showMessage(error.message, "error");
-    }
-});
+            form.reset();
+            form.classList.add("hidden");
+
+            showMessage(
+                `Certificate issued successfully. Certificate Number: ${response.certificate_number}`
+            );
+
+            loadCertificates();
+            loadDashboard();
+
+        } catch (error) {
+            showMessage(error.message, "error");
+        }
+    });
 
 /* Verification History */
 
@@ -713,19 +815,11 @@ async function loadVerificationHistory() {
             return `
                 <tr>
                     <td>${escapeHTML(record.id)}</td>
-
-                    <td>
-                        ${escapeHTML(record.certificate_number)}
-                    </td>
-
+                    <td>${escapeHTML(record.certificate_number)}</td>
                     <td class="${statusClass}">
                         ${escapeHTML(status)}
                     </td>
-
-                    <td>
-                        ${escapeHTML(record.verification_message)}
-                    </td>
-
+                    <td>${escapeHTML(record.verification_message)}</td>
                     <td>
                         ${escapeHTML(
                             record.verified_at
@@ -748,43 +842,6 @@ async function loadVerificationHistory() {
     }
 }
 
-/* Student's own certificates */
-
-async function loadMyCertificates() {
-    const table = document.getElementById("myCertificatesTable");
-    table.innerHTML = `<tr><td colspan="4">Loading...</td></tr>`;
-
-    try {
-        const response = await apiRequest(`${API}/certificates/me/`);
-        const certificates = getRows(response);
-
-        if (!certificates.length) {
-            table.innerHTML =
-                `<tr><td colspan="4">No certificates found.</td></tr>`;
-            return;
-        }
-
-        table.innerHTML = certificates.map(certificate => {
-            const status = String(certificate.status || "").toUpperCase();
-
-            return `
-                <tr>
-                    <td>${escapeHTML(certificate.certificate_number)}</td>
-                    <td>${escapeHTML(certificate.certificate_name)}</td>
-                    <td>${escapeHTML(certificate.issue_date)}</td>
-                    <td class="${status === "ACTIVE" ? "status-active" : "status-revoked"}">
-                        ${escapeHTML(status)}
-                    </td>
-                </tr>
-            `;
-        }).join("");
-
-    } catch (error) {
-        table.innerHTML =
-            `<tr><td colspan="4">${escapeHTML(error.message)}</td></tr>`;
-    }
-}
-
 /* Certificate Verification */
 
 document.getElementById("verificationForm").addEventListener(
@@ -794,6 +851,7 @@ document.getElementById("verificationForm").addEventListener(
         event.preventDefault();
 
         const form = event.currentTarget;
+
         const resultElement = document.getElementById(
             "verificationResult"
         );
@@ -810,14 +868,12 @@ document.getElementById("verificationForm").addEventListener(
             "verifyFile"
         ).files[0];
 
-        // Validate certificate number
         if (!certificateNumber) {
             resultElement.textContent =
                 "Please enter a certificate number.";
             return;
         }
 
-        // Validate uploaded PDF
         if (!certificateFile) {
             resultElement.textContent =
                 "Please upload the certificate PDF.";
@@ -832,17 +888,9 @@ document.getElementById("verificationForm").addEventListener(
 
         const formData = new FormData();
 
-        formData.append(
-            "certificate_number",
-            certificateNumber
-        );
+        formData.append("certificate_number", certificateNumber);
+        formData.append("certificate_file", certificateFile);
 
-        formData.append(
-            "certificate_file",
-            certificateFile
-        );
-
-        // Show loading state
         verifyButton.disabled = true;
         verifyButton.textContent = "Verifying...";
 
@@ -851,7 +899,6 @@ document.getElementById("verificationForm").addEventListener(
             "Checking certificate authenticity and blockchain integrity...";
 
         try {
-
             const response = await apiRequest(
                 `${API}/certificates/verify/`,
                 {
@@ -909,38 +956,40 @@ document.getElementById("verificationForm").addEventListener(
             );
 
         } catch (error) {
-
             resultElement.className = "message error";
             resultElement.textContent = error.message;
 
         } finally {
-
             verifyButton.disabled = false;
             verifyButton.textContent = "Verify Certificate";
-
         }
     }
 );
 
 /* Logout */
 
-document.getElementById("logoutButton").addEventListener("click", async () => {
-    try {
-        await apiRequest(`${API}/auth/logout/`, {
-            method: "POST",
-            body: JSON.stringify({})
-        });
-    } catch (error) {
-        console.error("Logout request:", error.message);
-    }
+document.getElementById("logoutButton")
+    .addEventListener("click", async () => {
 
-    currentUser = null;
-    appPage.classList.add("hidden");
-    loginPage.classList.remove("hidden");
-    document.getElementById("loginForm").reset();
+        try {
+            await apiRequest(`${API}/auth/logout/`, {
+                method: "POST",
+                body: JSON.stringify({})
+            });
 
-    await prepareCSRF();
-});
+        } catch (error) {
+            console.error("Logout request:", error.message);
+        }
+
+        currentUser = null;
+
+        appPage.classList.add("hidden");
+        loginPage.classList.remove("hidden");
+
+        document.getElementById("loginForm").reset();
+
+        await prepareCSRF();
+    });
 
 /* Prevent API data from being interpreted as HTML */
 
@@ -953,7 +1002,6 @@ function escapeHTML(value) {
         "'": "&#039;"
     })[character]);
 }
-/* Password visibility toggle */
 
 /* Password visibility toggle */
 

@@ -122,4 +122,10 @@ path(
     verification_views.verification_history_api,
     name="verification_history"
 ),
+path(
+    "certificates/<int:certificate_id>/download/",
+    certificate_views.download_my_certificate_api,
+    name="download_my_certificate"
+),
+
 ]
