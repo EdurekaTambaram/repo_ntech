@@ -18,8 +18,15 @@ def csrf_token_view(request):
 
 
 urlpatterns = [
-    # Frontend
+    # Frontend page routes
     path("", home, name="home"),
+    path("login/", home, name="login"),
+    path("dashboard/", home, name="dashboard"),
+    path("students/", home, name="students"),
+    path("certificates/", home, name="certificates"),
+    path("my-certificates/", home, name="my_certificates"),
+    path("verification/", home, name="verification"),
+    path("verification-history/", home, name="verification_history"),
 
     # Django Admin
     path("admin/", admin.site.urls),

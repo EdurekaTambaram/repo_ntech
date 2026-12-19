@@ -1,3 +1,4 @@
+
 const API = "/api";
 
 const loginPage = document.getElementById("loginPage");
@@ -141,13 +142,30 @@ function showApplication(user) {
         studentCountCard.classList.toggle("hidden", role === "STUDENT");
     }
 
-    openSection("dashboard");
-    loadDashboard();
+    openSection("dashboard", false);
 }
 
 /* Navigation */
 
-function openSection(sectionName) {
+const sectionRoutes = {
+    dashboard: "/dashboard/",
+    students: "/students/",
+    certificates: "/certificates/",
+    myCertificates: "/my-certificates/",
+    verification: "/verification/",
+    verificationHistory: "/verification-history/"
+};
+
+const routeSections = {
+    "/dashboard/": "dashboard",
+    "/students/": "students",
+    "/certificates/": "certificates",
+    "/my-certificates/": "myCertificates",
+    "/verification/": "verification",
+    "/verification-history/": "verificationHistory"
+};
+
+function openSection(sectionName, updateUrl = true) {
     document.querySelectorAll(".content-section").forEach(section => {
         section.classList.add("hidden");
     });
@@ -176,6 +194,10 @@ function openSection(sectionName) {
 
     document.getElementById("pageTitle").textContent =
         titles[sectionName] || "Dashboard";
+
+    if (updateUrl && sectionRoutes[sectionName]) {
+        history.pushState({}, "", sectionRoutes[sectionName]);
+    }
 
     if (sectionName === "dashboard") loadDashboard();
     if (sectionName === "verificationHistory") loadVerificationHistory();
@@ -215,6 +237,7 @@ document.getElementById("loginForm").addEventListener("submit", async event => {
 
         showLoginMessage("");
         showApplication(user);
+        history.pushState({}, "", "/dashboard/");
 
     } catch (error) {
         showLoginMessage(error.message);
@@ -232,10 +255,29 @@ async function restoreSession() {
 
         if (user.role) {
             showApplication(user);
+
+            const requestedSection = routeSections[window.location.pathname];
+            const section = requestedSection || "dashboard";
+
+            if (requestedSection) {
+                openSection(section, false);
+            }
+
+            if (window.location.pathname !== sectionRoutes[section]) {
+                history.replaceState({}, "", sectionRoutes[section]);
+            }
+        } else {
+            loginPage.classList.remove("hidden");
+            appPage.classList.add("hidden");
+            history.replaceState({}, "", "/login/");
         }
     } catch {
         loginPage.classList.remove("hidden");
         appPage.classList.add("hidden");
+
+        if (window.location.pathname !== "/login/") {
+            history.replaceState({}, "", "/login/");
+        }
     }
 }
 
@@ -661,41 +703,140 @@ function renderCertificates() {
 
 /* Certificate status filter */
 
-document.getElementById("certificateStatusFilter")
-    .addEventListener("change", renderCertificates);
+const certificateStatusFilter = document.getElementById(
+    "certificateStatusFilter"
+);
+
+if (certificateStatusFilter) {
+    certificateStatusFilter.addEventListener("change", renderCertificates);
+
+    // Enhance the existing select with Tom Select when its CDN is loaded.
+    if (window.TomSelect && !certificateStatusFilter.tomselect) {
+        new TomSelect(certificateStatusFilter, {
+            create: false,
+            allowEmptyOption: false,
+            controlInput: null,
+            searchField: [],
+            closeAfterSelect: true
+        });
+    }
+}
+
+/* Custom revoke confirmation modal */
+
+const revokeModal = document.getElementById("revokeModal");
+const cancelRevokeButton = document.getElementById("cancelRevoke");
+const confirmRevokeButton = document.getElementById("confirmRevoke");
+
+let selectedCertificateId = null;
+
+function openRevokeModal(certificateId) {
+    selectedCertificateId = certificateId;
+
+    if (!revokeModal) {
+        const confirmed = window.confirm(
+            "Are you sure you want to revoke this certificate?"
+        );
+
+        if (confirmed) {
+            revokeSelectedCertificate();
+        }
+
+        return;
+    }
+
+    revokeModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+
+    if (confirmRevokeButton) {
+        confirmRevokeButton.disabled = false;
+        confirmRevokeButton.textContent = "Yes, Revoke";
+        confirmRevokeButton.focus();
+    }
+}
+
+function closeRevokeModal() {
+    if (revokeModal) {
+        revokeModal.classList.add("hidden");
+    }
+
+    document.body.classList.remove("modal-open");
+    selectedCertificateId = null;
+}
+
+async function revokeSelectedCertificate() {
+    if (!selectedCertificateId) return;
+
+    const certificateId = selectedCertificateId;
+
+    if (confirmRevokeButton) {
+        confirmRevokeButton.disabled = true;
+        confirmRevokeButton.textContent = "Revoking...";
+    }
+
+    try {
+        await apiRequest(
+            `${API}/certificates/${certificateId}/revoke/`,
+            {
+                method: "POST",
+                body: JSON.stringify({})
+            }
+        );
+
+        closeRevokeModal();
+        showMessage("Certificate revoked successfully.");
+
+        await loadCertificates();
+        await loadDashboard();
+
+    } catch (error) {
+        closeRevokeModal();
+        showMessage(error.message, "error");
+
+    } finally {
+        if (confirmRevokeButton) {
+            confirmRevokeButton.disabled = false;
+            confirmRevokeButton.textContent = "Yes, Revoke";
+        }
+    }
+}
+
+if (cancelRevokeButton) {
+    cancelRevokeButton.addEventListener("click", closeRevokeModal);
+}
+
+if (confirmRevokeButton) {
+    confirmRevokeButton.addEventListener("click", revokeSelectedCertificate);
+}
+
+if (revokeModal) {
+    revokeModal.addEventListener("click", event => {
+        if (event.target === revokeModal) {
+            closeRevokeModal();
+        }
+    });
+}
+
+document.addEventListener("keydown", event => {
+    if (
+        event.key === "Escape" &&
+        revokeModal &&
+        !revokeModal.classList.contains("hidden")
+    ) {
+        closeRevokeModal();
+    }
+});
 
 /* Revoke certificate */
 
 document.getElementById("certificatesTable")
-    .addEventListener("click", async event => {
+    .addEventListener("click", event => {
 
         const button = event.target.closest("[data-revoke]");
 
         if (!button) return;
 
-        const certificateId = button.dataset.revoke;
-
-        if (!confirm("Are you sure you want to revoke this certificate?")) {
-            return;
-        }
-
-        try {
-            await apiRequest(
-                `${API}/certificates/${certificateId}/revoke/`,
-                {
-                    method: "POST",
-                    body: JSON.stringify({})
-                }
-            );
-
-            showMessage("Certificate revoked successfully.");
-
-            loadCertificates();
-            loadDashboard();
-
-        } catch (error) {
-            showMessage(error.message, "error");
-        }
+        openRevokeModal(button.dataset.revoke);
     });
 
 /* Show certificate form and load student dropdown */
@@ -808,16 +949,32 @@ async function loadVerificationHistory() {
                 record.verification_status || ""
             ).toUpperCase();
 
-            const statusClass = status === "VALID"
-                ? "status-active"
-                : "status-revoked";
+            const statusLabels = {
+                VALID: "VALID",
+                INVALID: "INVALID",
+                REVOKED: "REVOKED",
+                NOT_FOUND: "NOT FOUND"
+            };
+
+            const statusClasses = {
+                VALID: "verification-valid",
+                INVALID: "verification-invalid",
+                REVOKED: "verification-revoked",
+                NOT_FOUND: "verification-not-found"
+            };
+
+            const statusLabel = statusLabels[status] || status;
+            const statusClass = statusClasses[status] || "verification-invalid";
 
             return `
                 <tr>
                     <td>${escapeHTML(record.id)}</td>
                     <td>${escapeHTML(record.certificate_number)}</td>
-                    <td class="${statusClass}">
-                        ${escapeHTML(status)}
+                    <td class="verification-status-cell">
+                        <span class="verification-badge ${statusClass}">
+                            <span class="verification-status-dot"></span>
+                            ${escapeHTML(statusLabel || "UNKNOWN")}
+                        </span>
                     </td>
                     <td>${escapeHTML(record.verification_message)}</td>
                     <td>
@@ -986,10 +1143,36 @@ document.getElementById("logoutButton")
         appPage.classList.add("hidden");
         loginPage.classList.remove("hidden");
 
+        history.replaceState({}, "", "/login/");
+
         document.getElementById("loginForm").reset();
 
         await prepareCSRF();
     });
+
+/* Browser Back and Forward navigation */
+
+window.addEventListener("popstate", () => {
+    const path = window.location.pathname;
+
+    if (path === "/login/") {
+        appPage.classList.add("hidden");
+        loginPage.classList.remove("hidden");
+        return;
+    }
+
+    const section = routeSections[path];
+
+    if (section && currentUser) {
+        loginPage.classList.add("hidden");
+        appPage.classList.remove("hidden");
+        openSection(section, false);
+    } else if (!currentUser) {
+        history.replaceState({}, "", "/login/");
+        loginPage.classList.remove("hidden");
+        appPage.classList.add("hidden");
+    }
+});
 
 /* Prevent API data from being interpreted as HTML */
 
